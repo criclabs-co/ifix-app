@@ -4,6 +4,7 @@ import type { Merchant } from '../types/merchant'
 import type { PenaltyRule } from '../types/contractTemplate'
 import { MOCK_USER_ACCOUNTS } from '../constants/mockUsers'
 import { MAX_OTHER_UNBOXING_PHOTOS, unboxingPhotoCount } from '../constants/unboxingPhotos'
+import { toSatang } from './calculator'
 
 // Derived, not stored — the doc's List Contract columns (outstanding
 // balance, next due, overdue days, net position) are all computable from
@@ -91,8 +92,57 @@ export function getOutstandingBalance(contract: Contract): number {
   return contract.schedule.reduce((sum, s) => sum + remainingDue(s), 0)
 }
 
+// Total Collected: the down payment plus installment payments received.
+// A voided record stays in the history but was never really collected.
 export function getCollectedAmount(contract: Contract): number {
-  return contract.payments.reduce((sum, p) => sum + p.amount, 0)
+  return toSatang(contract.payments.reduce((sum, p) => sum + (p.voided ? 0 : p.amount), 0))
+}
+
+// Whole-number share of `part` in `whole`, capped at 100% — rounded down,
+// so 100% only ever means the whole amount is in.
+function percentOf(part: number, whole: number): number {
+  if (whole <= 0) return 0
+  return Math.min(100, Math.max(0, Math.floor(part / whole * 100 + 1e-9)))
+}
+
+// Payment progress: Total Collected ÷ contract value.
+export function getPaymentProgress(contract: Contract): number {
+  return percentOf(getCollectedAmount(contract), contract.financing.totalContractValue)
+}
+
+// Cost recovery (คืนทุน) — Merchant Owner/Admin only. Net Position =
+// Total Collected − cost price decides it: below zero the shortfall is still
+// needed; zero or above, the cost is recovered.
+export interface CostRecovery {
+  costPrice: number
+  netPosition: number
+  // Total Collected ÷ cost price, capped at 100%.
+  recoveredPercent: number
+  recovered: boolean
+  // What's still needed to recover the cost (0 once recovered).
+  stillNeeded: number
+  // Selling price − cost price.
+  deviceProfit: number
+  // Contract value − selling price.
+  installmentProfit: number
+  // Contract value − cost price: the profit once the contract is fully paid.
+  totalProfit: number
+}
+
+export function getCostRecovery(contract: Contract, costPrice: number): CostRecovery {
+  const collected = getCollectedAmount(contract)
+  const { devicePrice, totalContractValue } = contract.financing
+  const netPosition = toSatang(collected - costPrice)
+  return {
+    costPrice,
+    netPosition,
+    recoveredPercent: percentOf(collected, costPrice),
+    recovered: netPosition >= 0,
+    stillNeeded: Math.max(0, -netPosition),
+    deviceProfit: toSatang(devicePrice - costPrice),
+    installmentProfit: toSatang(totalContractValue - devicePrice),
+    totalProfit: toSatang(totalContractValue - costPrice),
+  }
 }
 
 export function getNextDue(contract: Contract): ScheduleItem | undefined {
@@ -104,12 +154,6 @@ export function getOverdueDays(contract: Contract): number {
   const oldestUnpaid = contract.schedule.find(s => s.status === 'overdue')
   if (!oldestUnpaid) return 0
   return Math.max(0, dayjs().diff(dayjs(oldestUnpaid.dueDate), 'day'))
-}
-
-// Merchant Admin/Owner-only list column: product cost recovered vs. still
-// outstanding, per the doc's `product cost - collected balance`.
-export function getNetPosition(contract: Contract, productCost: number): number {
-  return productCost - getCollectedAmount(contract)
 }
 
 // Real contract-number generation, per the merchant's own contractFormat/

@@ -4,7 +4,7 @@ import { App, Button, Space, Tabs, Tooltip } from 'antd'
 import { Pencil, FileText, Lock, CircleX } from 'lucide-react'
 import { useCurrentUser } from '../../contexts/AuthContext'
 import { MOCK_CONTRACTS } from '../../constants/mockContracts'
-import { canCloseContract, canEditContractFields, canManageContract, canViewContracts, homePath, scopedContractList } from '../../constants/roles'
+import { canCloseContract, canEditContractFields, canManageContract, canViewContracts, canViewCostRecovery, homePath, scopedContractList } from '../../constants/roles'
 import { confirmCloseContract } from './components/confirmCloseContract'
 import { isActivated, recalculateSchedule } from '../../utils/contract'
 import { OverviewTab } from './detail/OverviewTab'
@@ -14,6 +14,8 @@ import { PaymentHistoryTab } from './detail/PaymentHistoryTab'
 import { PenaltyTab } from './detail/PenaltyTab'
 import { ContractPreviewTab } from './detail/ContractPreviewTab'
 import { DevicePhotosTab } from './detail/DevicePhotosTab'
+import { CostRecoveryPanel, PaymentSummary } from './detail/PaymentSummary'
+import { MOCK_PRODUCTS } from '../../constants/mockProducts'
 import { PhotoReminder } from './components/PhotoReminder'
 import { missingPhotoSets, photosLocked } from '../../constants/unboxingPhotos'
 import { LifecycleActions } from './components/LifecycleActions'
@@ -163,6 +165,12 @@ export function ContractDetailPage() {
             label: 'Payments',
             children: (
               <>
+                {/* The money at a glance, above the schedule: the payment
+                    summary for everyone, cost recovery for Owner/Admin. */}
+                <PaymentSummary contract={contract} />
+                {canViewCostRecovery(actor) && (
+                  <CostRecoveryPanel contract={contract} costPrice={MOCK_PRODUCTS.find(p => p.id === contract.device.productId)?.costPrice ?? 0} />
+                )}
                 <ScheduleTab contract={contract} actor={actor} onChanged={refresh} />
                 <PaymentHistoryTab contract={contract} actor={actor} onChanged={refresh} />
               </>

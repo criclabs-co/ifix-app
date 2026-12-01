@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCurrentUser } from '../../contexts/AuthContext'
 import { MOCK_CONTRACTS } from '../../constants/mockContracts'
 import { MOCK_PRODUCTS } from '../../constants/mockProducts'
-import { canCreateContract, canViewBranchFilter, canViewContracts, scopedContractList } from '../../constants/roles'
+import { canCreateContract, canViewBranchFilter, canViewContracts, scopedContractList, canViewCostRecovery } from '../../constants/roles'
 import { ContractTable } from './components/ContractTable'
 import { ContractSearch, type ContractStatusFilter } from './components/ContractFilters'
 import { contractFilterFields } from './components/contractFilterFields'
@@ -84,6 +84,7 @@ export function ContractsListPage() {
         contracts={filtered}
         products={MOCK_PRODUCTS}
         showBranchColumns={isAdmin}
+        showCostRecovery={canViewCostRecovery(user)}
         search={search}
       />
     </div>

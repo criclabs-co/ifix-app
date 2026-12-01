@@ -1,4 +1,4 @@
-import { ConfigProvider, Table, theme } from 'antd'
+import { ConfigProvider, Progress, Table, theme } from 'antd'
 import dayjs from 'dayjs'
 import { ChevronLeft, ChevronRight, FileText } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -8,7 +8,9 @@ import type { Product } from '../../../types/product'
 import { CurrencyDisplay } from '../../../components/CurrencyDisplay'
 import { TableEmptyState } from '../../../components/TableEmptyState'
 import { MobileTableRow } from '../../../components/MobileTableRow'
-import { getOutstandingBalance, getNextDue, getOverdueDays, getNetPosition, remainingDue } from '../../../utils/contract'
+import { getOutstandingBalance, getNextDue, getOverdueDays, getCostRecovery, isActivated, remainingDue } from '../../../utils/contract'
+import { StatusTag } from '../../../components/DotTag'
+import { COST_RECOVERY_BADGES } from '../../../constants/statusBadges'
 import { ContractStatusTag } from './ContractStatusTag'
 import { JUMP_PREV_ICON, JUMP_NEXT_ICON, DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, PAGE_SIZE_CHANGER, MOBILE_PAGINATION } from '../../../constants/paginationIcons'
 import { useIsMobile } from '../../../components/useIsMobile'
@@ -20,10 +22,12 @@ interface Props {
   contracts: Contract[]
   products: Product[]
   showBranchColumns: boolean
+  // Merchant Owner/Admin only (canViewCostRecovery) — Staff never see it.
+  showCostRecovery: boolean
   search: string
 }
 
-export function ContractTable({ contracts, products, showBranchColumns, search }: Props) {
+export function ContractTable({ contracts, products, showBranchColumns, showCostRecovery, search }: Props) {
   const isMobile = useIsMobile()
   const applyColumnPicker = useColumnPicker('contracts', ['contractNumber', 'status'])
   const { token } = theme.useToken()
@@ -72,22 +76,24 @@ export function ContractTable({ contracts, products, showBranchColumns, search }
         )
       },
     },
+    // Cost Recovery: Net Position = Total Collected − cost price. One line,
+    // so rows keep their height: a fixed-width bar (so bars line up down the
+    // column and compare at a glance), the recovery % (capped at 100) and
+    // what's still needed; at or above cost, the green คืนทุนแล้ว label.
+    // Before the down payment nothing has been collected, so it reads "—"
+    // like Next Due. Sits with the other money columns.
+    ...(showCostRecovery ? [{
+      title: 'Cost Recovery',
+      key: 'costRecovery',
+      render: (_: unknown, c: Contract) => <CostRecoveryCell contract={c} products={products} />,
+    }] : []),
     ...(showBranchColumns ? [
       { title: 'Branch', dataIndex: 'branch', key: 'branch' },
-      {
-        title: 'Net Position',
-        key: 'netPosition',
-        align: 'right' as const,
-        render: (_: unknown, c: Contract) => {
-          const product = products.find(p => p.id === c.device.productId)
-          return <CurrencyDisplay amount={getNetPosition(c, product?.costPrice ?? 0)} />
-        },
-      },
     ] : []),
     // Status pinned last + fixed right, matching every other list table in
     // the app (Branch/Merchant/Product/User) — this table was the one
     // outlier with Status buried mid-row, scrolling out of view once the
-    // Admin variant's extra Branch/Net Position columns are added.
+    // Admin variant's extra Branch/Cost Recovery columns are added.
     { title: 'Status', key: 'status', fixed: 'right', render: (_, c) => <ContractStatusTag status={c.status} /> },
   ]
 
@@ -172,5 +178,29 @@ export function ContractTable({ contracts, products, showBranchColumns, search }
         </div>
       </div>
     </ConfigProvider>
+  )
+}
+
+// One contract's Cost Recovery, for the desktop column. Not on the mobile
+// rows: a phone list is for finding a contract, and the contract's own Cost
+// Recovery panel is a tap away. Net Position = Total Collected − cost price: below cost,
+// a fixed-width bar, the recovery % (capped at 100) and what's still needed;
+// at or above, the green คืนทุนแล้ว label; "—" before the down payment.
+function CostRecoveryCell({ contract, products }: { contract: Contract; products: Product[] }) {
+  const { token } = theme.useToken()
+  if (!isActivated(contract)) return <span style={{ color: token.colorTextDisabled }}>—</span>
+  const cost = products.find(p => p.id === contract.device.productId)?.costPrice ?? 0
+  const r = getCostRecovery(contract, cost)
+  if (r.recovered) return <StatusTag badge={COST_RECOVERY_BADGES.recovered} />
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', minWidth: 0 }}>
+      {/* Pinned width, so every bar in the column is the same length and
+          they compare at a glance. */}
+      <span style={{ width: 64, flex: 'none', display: 'flex' }}>
+        <Progress percent={r.recoveredPercent} showInfo={false} size={[64, 6]} style={{ margin: 0, lineHeight: 0 }} />
+      </span>
+      <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 32, textAlign: 'right' }}>{r.recoveredPercent}%</span>
+      <span style={{ color: token.colorTextSecondary, overflow: 'hidden', textOverflow: 'ellipsis' }}>· <CurrencyDisplay amount={r.stillNeeded} /> still needed</span>
+    </span>
   )
 }

@@ -61,6 +61,13 @@ export function toAuthUser(account: UserAccount): AuthUser {
 
 export const MOCK_USERS: AuthUser[] = MOCK_USER_ACCOUNTS.map(toAuthUser)
 
+// Cost recovery (คืนทุน) — device cost, profit and Net Position on a
+// contract and the list's Cost Recovery column: Merchant Owner and Merchant
+// Admin only. Branch Managers and Staff never see it.
+export function canViewCostRecovery(user: AuthUser): boolean {
+  return user.role === 'merchant_owner' || user.role === 'merchant_admin'
+}
+
 export function canViewBranchFilter(user: AuthUser): boolean {
   return isMerchantAdminOrAbove(user)
 }

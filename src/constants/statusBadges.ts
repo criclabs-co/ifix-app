@@ -99,9 +99,16 @@ export const CONTRACT_TEMPLATE_STATUS_BADGES: Record<ContractTemplate['status'],
 }
 
 // The groups /design-docs lists, in the order it lists them.
+// The Cost Recovery column's recovered state (the shortfall shows as an
+// amount instead, so there's only one badge).
+export const COST_RECOVERY_BADGES: Record<'recovered', StatusBadge> = {
+  recovered: { label: 'คืนทุนแล้ว', tone: 'success' },
+}
+
 export const STATUS_BADGE_GROUPS: { title: string; usedIn: string; badges: Record<string, StatusBadge> }[] = [
   { title: 'Contract', usedIn: 'Contracts list, its status filter, contract detail', badges: CONTRACT_STATUS_BADGES },
   { title: 'Installment', usedIn: 'Contract payment schedule', badges: SCHEDULE_STATUS_BADGES },
+  { title: 'Cost recovery', usedIn: 'Contracts list Cost Recovery column and contract Cost Recovery panel (Merchant Owner/Admin)', badges: COST_RECOVERY_BADGES },
   { title: 'Unit availability', usedIn: 'Units list and its status tabs, unit detail, Price Check. Not for sale = Available, but its product is removed or Unavailable', badges: UNIT_AVAILABILITY_BADGES },
   { title: 'Product status', usedIn: 'Catalog, product detail', badges: PRODUCT_STATUS_BADGES },
   { title: 'Product condition', usedIn: 'Catalog and its condition tabs', badges: PRODUCT_CONDITION_BADGES },
